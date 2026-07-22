@@ -192,6 +192,10 @@ function clean(v: number): number {
   return Math.round(v * 1e6) / 1e6;
 }
 
+// ── Huquq xabarlari (ombor bilan ishlash / o'chirish cheklovlari) ──
+const NO_MANAGE_MSG = "Sizga ombor bo'limida o'zgartirish qilishga ruxsat berilmagan. Direktor bilan bog'laning.";
+const DIRECTOR_ONLY_DELETE_MSG = "Yozuvlarni o'chirish faqat direktor uchun.";
+
 // ── Qisman (yoki to'liq) chiqim ulushini YAGONA joyda hisoblovchi funksiya ──
 // MUHIM: dona (tovar soni) — BUTUN son bo'lishi shart, chunki mahsulotni bo'lib
 // (0.66 dona) chiqim qilib bo'lmaydi. Shu sabab avval butun dona aniqlanadi,
@@ -783,11 +787,16 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
   const [showHistoryPanel, setShowHistoryPanel] = useState(false);
   // Joriy foydalanuvchining tahrirlash huquqi (direktor yoki canEditWarehouseArchive)
   const [canEditArchive, setCanEditArchive] = useState(false);
+  // Ombor bilan ishlash huquqi (kirim/chiqim/qabul/o'tkazma yaratish) va direktorlik
+  const [canManage, setCanManage] = useState(true);
+  const [isDirector, setIsDirector] = useState(false);
   useEffect(() => {
     API.me()
       .then((me: any) => {
-        const isDirector = String(me?.role || "").toUpperCase() === "DIRECTOR";
-        setCanEditArchive(isDirector || !!me?.canEditWarehouseArchive);
+        const isDir = String(me?.role || "").toUpperCase() === "DIRECTOR";
+        setIsDirector(isDir);
+        setCanEditArchive(isDir || !!me?.canEditWarehouseArchive);
+        setCanManage(isDir || me?.canManageWarehouse !== false);
       })
       .catch(() => setCanEditArchive(false));
   }, []);
@@ -2478,6 +2487,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
   };
 
   const handleDeleteKirim = async () => {
+    if (!isDirector) { toast.error(DIRECTOR_ONLY_DELETE_MSG); return; }
     if (!deleteKirimId) return;
     try {
       await deleteKirimRecord(deleteKirimId);
@@ -2491,6 +2501,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
   };
 
   const handleDeleteChiqim = async () => {
+    if (!isDirector) { toast.error(DIRECTOR_ONLY_DELETE_MSG); return; }
     if (!deleteChiqimId) return;
     try {
       await deleteChiqimRecordV2(deleteChiqimId);
@@ -2668,6 +2679,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
   };
 
   const handleDeleteReceipt = async () => {
+    if (!isDirector) { toast.error(DIRECTOR_ONLY_DELETE_MSG); return; }
     if (!deleteReceiptId) return;
     try {
       await deleteChiqimReceipt(deleteReceiptId);
@@ -2993,6 +3005,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
   };
 
   const handleDeleteDispatch = async () => {
+    if (!isDirector) { toast.error(DIRECTOR_ONLY_DELETE_MSG); return; }
     if (!deleteDispatchId) return;
     try {
       await deleteUzbDispatch(deleteDispatchId);
@@ -3077,6 +3090,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
   };
 
   const handleDeleteUzbKirim = async () => {
+    if (!isDirector) { toast.error(DIRECTOR_ONLY_DELETE_MSG); return; }
     if (!deleteUzbKirimId) return;
     try {
       await deleteUzbKirimRecord(deleteUzbKirimId);
@@ -3139,7 +3153,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
 
           <div className="flex items-center gap-1 shrink-0">
             <button
-              onClick={e => { e.stopPropagation(); setDeleteKirimId(record.id); }}
+              onClick={e => { e.stopPropagation(); if (!isDirector) return void toast.error(DIRECTOR_ONLY_DELETE_MSG); setDeleteKirimId(record.id); }}
               className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -4183,7 +4197,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
                         </button>
                       ) : (
                         <button
-                          onClick={() => setShowChiqimPanel(true)}
+                          onClick={() => (canManage ? setShowChiqimPanel(true) : toast.error(NO_MANAGE_MSG))}
                           disabled={receivedStockProducts.length === 0}
                           className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-black transition-all ${
                             receivedStockProducts.length > 0
@@ -4222,7 +4236,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
                         )}
                         {receivedStockProducts.length > 0 && (
                           <button
-                            onClick={() => setShowChiqimPanel(true)}
+                            onClick={() => (canManage ? setShowChiqimPanel(true) : toast.error(NO_MANAGE_MSG))}
                             className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#005AB5] text-white text-sm font-black hover:bg-[#004A96] transition-colors shadow-md shadow-blue-200"
                           >
                             <ArrowUpCircle className="w-4 h-4" /> Chiqim qilish
@@ -5999,7 +6013,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
                   </div>
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => setShowKirimWizard(true)}
+                      onClick={() => (canManage ? setShowKirimWizard(true) : toast.error(NO_MANAGE_MSG))}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" /> Yangi kirim
@@ -6100,7 +6114,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
                       </button>
                     ) : (
                       <button
-                        onClick={() => setShowChiqimPanel(true)}
+                        onClick={() => (canManage ? setShowChiqimPanel(true) : toast.error(NO_MANAGE_MSG))}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors"
                         disabled={allUndispatched.length === 0}
                       >
@@ -6130,7 +6144,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
                       </p>
                       {allUndispatched.length > 0 && (
                         <button
-                          onClick={() => setShowChiqimPanel(true)}
+                          onClick={() => (canManage ? setShowChiqimPanel(true) : toast.error(NO_MANAGE_MSG))}
                           className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-black hover:bg-blue-700 transition-colors shadow-md shadow-blue-600/20"
                         >
                           <ArrowUpCircle className="w-4 h-4" /> Chiqim qilish
@@ -6569,7 +6583,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
                       </button>
                     ) : (
                       <button
-                        onClick={() => setShowChiqimPanel(true)}
+                        onClick={() => (canManage ? setShowChiqimPanel(true) : toast.error(NO_MANAGE_MSG))}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold hover:bg-amber-600 transition-colors"
                         disabled={receivedStockProducts.length === 0}
                       >
@@ -6599,7 +6613,7 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
                       </p>
                       {receivedStockProducts.length > 0 && (
                         <button
-                          onClick={() => setShowChiqimPanel(true)}
+                          onClick={() => (canManage ? setShowChiqimPanel(true) : toast.error(NO_MANAGE_MSG))}
                           className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 text-white text-sm font-black hover:bg-amber-600 transition-colors shadow-md shadow-amber-500/20"
                         >
                           <ArrowUpCircle className="w-4 h-4" /> Chiqim qilish

@@ -175,6 +175,21 @@ function EmployeesPage() {
                       <span className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${emp.canAccessForms ? 'translate-x-5' : 'translate-x-1'}`} />
                     </button>
                   </div>
+                  <div className="flex items-center gap-3 pr-3 border-r border-border" title="Ombor bilan ishlash huquqi: kirim/chiqim/fura qabul/o'tkazma yaratish. O'chirilsa hodim omborni FAQAT KO'RADI. (Yozuvlarni o'chirish bundan qat'i nazar faqat direktorda)">
+                    <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Ombor:</span>
+                    <button
+                      onClick={async () => {
+                        try {
+                          await API.updateEmployee(emp.id, { canManageWarehouse: !(emp.canManageWarehouse !== false) });
+                          await fetchEmployees();
+                          toast.success("Ombor huquqi o'zgartirildi");
+                        } catch { toast.error("Xatolik"); }
+                      }}
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${emp.canManageWarehouse !== false ? 'bg-primary' : 'bg-muted'}`}
+                    >
+                      <span className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${emp.canManageWarehouse !== false ? 'translate-x-5' : 'translate-x-1'}`} />
+                    </button>
+                  </div>
                   <div className="flex items-center gap-3" title="Ombor arxivi yozuvlarini tahrirlash huquqi (o'chirish hech kimga berilmaydi)">
                     <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Arxiv:</span>
                     <button

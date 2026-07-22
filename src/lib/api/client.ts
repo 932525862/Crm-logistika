@@ -275,6 +275,7 @@ export const API = {
     canAccessDepartments: !!e.canAccessDepartments,
     canAccessForms: !!e.canAccessForms,
     canEditWarehouseArchive: !!e.canEditWarehouseArchive,
+    canManageWarehouse: e.canManageWarehouse !== false,
     createdAt: e.createdAt,
   }))),
 
@@ -320,7 +321,8 @@ export const API = {
         password: data.password,
         canAccessDepartments: data.canAccessDepartments,
         canAccessForms: data.canAccessForms,
-        canEditWarehouseArchive: data.canEditWarehouseArchive
+        canEditWarehouseArchive: data.canEditWarehouseArchive,
+        canManageWarehouse: data.canManageWarehouse
       }
     }),
   updateEmployee: (id: string, data: any) =>
@@ -334,7 +336,8 @@ export const API = {
         isActive: data.isActive,
         canAccessDepartments: data.canAccessDepartments,
         canAccessForms: data.canAccessForms,
-        canEditWarehouseArchive: data.canEditWarehouseArchive
+        canEditWarehouseArchive: data.canEditWarehouseArchive,
+        canManageWarehouse: data.canManageWarehouse
       }
     }),
   deleteEmployee: (id: string) => api(`/users/${id}/deactivate`, { method: "POST" }),

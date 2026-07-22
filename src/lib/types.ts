@@ -17,6 +17,7 @@ export interface Employee {
   canAccessDepartments: boolean;
   canAccessForms: boolean;
   canEditWarehouseArchive?: boolean;
+  canManageWarehouse?: boolean;
   createdAt: string;
 }
 

@@ -18,6 +18,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { toast } from "sonner";
+import { API } from "@/lib/api/client";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { WarehouseDetailModal } from "@/components/WarehouseDetailModal";
 import { InTransitCargoPanel } from "@/components/InTransitCargoPanel";
@@ -63,6 +64,17 @@ const TYPE_ORDER = (Object.entries(WAREHOUSE_TYPE_META) as [WarehouseType, (type
   .map(([k]) => k);
 
 export function WarehousePage() {
+  // ── Ombor bilan ishlash huquqi (direktor yoki canManageWarehouse) ──
+  const [canManage, setCanManage] = useState(true);
+  useEffect(() => {
+    API.me()
+      .then((me: any) => {
+        const isDir = String(me?.role || "").toUpperCase() === "DIRECTOR";
+        setCanManage(isDir || me?.canManageWarehouse !== false);
+      })
+      .catch(() => {});
+  }, []);
+  const NO_MANAGE_MSG = "Sizga ombor bo'limida o'zgartirish qilishga ruxsat berilmagan. Direktor bilan bog'laning.";
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editingWarehouse, setEditingWarehouse] = useState<Warehouse | null>(null);
@@ -238,7 +250,7 @@ export function WarehousePage() {
             <RefreshCw className="w-5 h-5" />
           </button>
           <button
-            onClick={openCreate}
+            onClick={() => (canManage ? openCreate() : toast.error(NO_MANAGE_MSG))}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-primary text-primary-foreground font-black shadow-xl shadow-primary/20 hover:shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-all"
           >
             <Plus className="w-5 h-5" /> Yangi ombor
@@ -393,14 +405,14 @@ export function WarehousePage() {
                       </div>
                       <div className="flex gap-1.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                         <button
-                          onClick={(e) => { e.stopPropagation(); openEdit(w); }}
+                          onClick={(e) => { e.stopPropagation(); if (!canManage) return void toast.error(NO_MANAGE_MSG); openEdit(w); }}
                           className="p-2 rounded-xl border border-border text-muted-foreground hover:text-primary hover:border-primary/30 transition-colors"
                           title="Tahrirlash"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={(e) => { e.stopPropagation(); setDeleteId(w.id); }}
+                          onClick={(e) => { e.stopPropagation(); if (!canManage) return void toast.error(NO_MANAGE_MSG); setDeleteId(w.id); }}
                           className="p-2 rounded-xl border border-destructive/20 text-destructive hover:bg-destructive hover:text-white transition-colors"
                           title="O'chirish"
                         >
