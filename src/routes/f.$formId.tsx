@@ -82,7 +82,7 @@ function PublicForm() {
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <h1 className="text-2xl text-[#04df3b] font-bold ">OBKELOGIST</h1>
-           <h1 className="text-2xl font-bold text-foreground">Rahmat!</h1>
+          <h1 className="text-2xl font-bold text-foreground">Rahmat!</h1>
           <p className="text-muted-foreground mt-2">Ma'lumotlaringiz qabul qilindi. Tez orada siz bilan bog'lanamiz.</p>
         </div>
       </div>
@@ -98,9 +98,9 @@ function PublicForm() {
       <div className="absolute inset-0 bg-black/30" />
       <div className="relative max-w-xl mx-auto">
         <div className="text-center mb-6">
-          <div className="inline-flex w-20 h-20 rounded-xl items-center justify-center text-primary-foreground shadow-md">
+          <div className="inline-flex w-40 h-20 rounded-xl items-center justify-center text-primary-foreground shadow-md">
             {/* <Briefcase className="w-6 h-6" /> */}
-            <img src={logo} alt="Logo" className="w-14 h-14" />
+            <img src={logo} alt="Logo" className="w-40 h-20" />
           </div>
         </div>
         <div className="bg-card rounded-2xl border border-border p-6 md:p-8 shadow-lg">
@@ -114,7 +114,7 @@ function PublicForm() {
                   {field.label}
                   {field.required && <span className="text-destructive ml-1">*</span>}
                 </label>
-                
+
                 {field.type === "textarea" ? (
                   <textarea
                     rows={4}
@@ -151,7 +151,7 @@ function PublicForm() {
                             disabled={submitting}
                           />
                           <div className={`w-5 h-5 rounded-full border-2 transition-all ${values[field.label] === opt ? 'border-primary bg-primary' : 'border-muted-foreground/30 group-hover:border-primary/50'}`}>
-                             {values[field.label] === opt && <div className="w-2 h-2 bg-white rounded-full mx-auto mt-1" />}
+                            {values[field.label] === opt && <div className="w-2 h-2 bg-white rounded-full mx-auto mt-1" />}
                           </div>
                         </div>
                         <span className="text-sm font-medium text-foreground/80 group-hover:text-foreground transition-colors">{opt}</span>
@@ -163,7 +163,7 @@ function PublicForm() {
                     {(field.options ?? []).map((opt) => {
                       const currentValues = Array.isArray(values[field.label]) ? values[field.label] : [];
                       const isChecked = currentValues.includes(opt);
-                      
+
                       return (
                         <label key={opt} className="flex items-center gap-3 cursor-pointer group">
                           <div className="relative flex items-center justify-center">
@@ -182,7 +182,7 @@ function PublicForm() {
                               disabled={submitting}
                             />
                             <div className={`w-5 h-5 rounded-md border-2 transition-all flex items-center justify-center ${isChecked ? 'border-primary bg-primary' : 'border-muted-foreground/30 group-hover:border-primary/50'}`}>
-                               {isChecked && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
+                              {isChecked && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
                             </div>
                           </div>
                           <span className="text-sm font-medium text-foreground/80 group-hover:text-foreground transition-colors">{opt}</span>
@@ -217,10 +217,10 @@ function PublicForm() {
                       field.type === "phone"
                         ? `${field.label} (masalan: +998 90 123 45 67)`
                         : field.label.toLowerCase().includes("ism") || field.label.toLowerCase().includes("familiya")
-                        ? "Ism va familiyangizni kiriting"
-                        : field.label.toLowerCase().includes("email") || field.label.toLowerCase().includes("pochta")
-                        ? "example@mail.com"
-                        : `${field.label}ni kiriting`
+                          ? "Ism va familiyangizni kiriting"
+                          : field.label.toLowerCase().includes("email") || field.label.toLowerCase().includes("pochta")
+                            ? "example@mail.com"
+                            : `${field.label}ni kiriting`
                     }
                     className="w-full px-4 py-3 rounded-xl border border-input bg-background/50 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium"
                     disabled={submitting}

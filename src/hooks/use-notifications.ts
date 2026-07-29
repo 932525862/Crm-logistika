@@ -14,42 +14,83 @@ function notifyListeners() {
   listeners.forEach((l) => l());
 }
 
+/** Ovozi/toast'i ALLAQACHON ko'rsatilgan bildirishnomalar id'si.
+ *  Ilgari "yangimi?" savoliga o'qilmaganlar SONI bo'yicha javob berilardi —
+ *  ikkita sinxronizatsiya (masalan "reconnected" + 30 soniyalik polling) bir
+ *  vaqtda ishga tushsa, ikkalasi ham eski sonni o'qib, BIR XIL bildirishnoma
+ *  uchun ikkita bir xil toast + ovoz chiqarardi. Endi qaror id bo'yicha
+ *  qabul qilinadi — bir bildirishnoma faqat bir marta e'lon qilinadi. */
+const announcedIds = new Set<string>();
+const ANNOUNCED_LIMIT = 500;
+
+function rememberAnnounced(ids: string[]) {
+  for (const id of ids) announcedIds.add(id);
+  // Xotira cheksiz o'smasin — eng eskilarini tashlab yuboramiz.
+  if (announcedIds.size > ANNOUNCED_LIMIT) {
+    const excess = announcedIds.size - ANNOUNCED_LIMIT;
+    let i = 0;
+    for (const id of announcedIds) {
+      if (i++ >= excess) break;
+      announcedIds.delete(id);
+    }
+  }
+}
+
 /** Serverdagi holat bilan sinxronlaydi. Socket uzilib turgan paytda kelgan
  *  bildirishnomalarni qoplash uchun ishlatiladi (qayta ulanishda va zaxira
  *  polling'da). Yangi o'qilmagan bildirishnoma paydo bo'lgan bo'lsa —
  *  xuddi real-vaqt kelgandek ovoz + toast ko'rsatadi. */
-async function syncFromServer(alertOnNew: boolean) {
-  try {
-    const prevCount = globalUnreadCount;
-    const prevTopId = globalNotifications[0]?.id;
-    const [{ count }, data] = await Promise.all([
-      API.unreadNotificationCount(),
-      API.notifications(1, 20),
-    ]);
-    globalUnreadCount = count;
-    // Foydalanuvchi 2+-sahifani ko'rayotgan bo'lsa, ro'yxatini buzmaymiz —
-    // faqat badge yangilanadi.
-    if (globalCurrentPage === 1) {
-      globalNotifications = data.items;
-      globalTotalPages = data.totalPages;
+let syncInFlight: Promise<void> | null = null;
+
+async function syncFromServer(alertOnNew: boolean): Promise<void> {
+  // Bir vaqtda faqat bitta sinxronizatsiya — parallel ikkitasi dubl toast berardi.
+  if (syncInFlight) return syncInFlight;
+
+  syncInFlight = (async () => {
+    try {
+      const [{ count }, data] = await Promise.all([
+        API.unreadNotificationCount(),
+        API.notifications(1, 20),
+      ]);
+      globalUnreadCount = count;
+      // Foydalanuvchi 2+-sahifani ko'rayotgan bo'lsa, ro'yxatini buzmaymiz —
+      // faqat badge yangilanadi.
+      if (globalCurrentPage === 1) {
+        globalNotifications = data.items;
+        globalTotalPages = data.totalPages;
+      }
+
+      const unseen = (data.items as any[]).filter(
+        (n) => !n.isRead && !announcedIds.has(n.id),
+      );
+      rememberAnnounced((data.items as any[]).map((n) => n.id));
+
+      if (alertOnNew && unseen.length > 0) {
+        notify.info(
+          unseen.length === 1
+            ? unseen[0].message
+            : `${unseen.length} ta yangi bildirishnoma keldi`,
+        );
+      }
+      notifyListeners();
+    } catch (err) {
+      console.error("Failed to sync notifications", err);
+    } finally {
+      syncInFlight = null;
     }
-    if (alertOnNew && count > prevCount) {
-      const latestUnread = data.items.find((n: any) => !n.isRead && n.id !== prevTopId);
-      notify.info(latestUnread?.message || "Yangi bildirishnoma keldi");
-    }
-    notifyListeners();
-  } catch (err) {
-    console.error("Failed to sync notifications", err);
-  }
+  })();
+
+  return syncInFlight;
 }
 
 const globalNotificationHandler = (event: string, data: any) => {
   if (event === "notification") {
-    // Prevent duplicates
+    // Bir xil bildirishnoma ikki marta e'lon qilinmasin (socket + sinxronizatsiya)
     const exists = globalNotifications.some((n) => n.id === data.id);
-    if (!exists) {
+    if (!exists && !announcedIds.has(data.id)) {
       globalNotifications = [data, ...globalNotifications];
       globalUnreadCount += 1;
+      rememberAnnounced([data.id]);
       notify.info(data.message);
       notifyListeners();
     }
@@ -107,6 +148,9 @@ export function useNotifications() {
       globalNotifications = data.items;
       globalTotalPages = data.totalPages;
       globalCurrentPage = data.page;
+      // Foydalanuvchi bularni ro'yxatda ko'rdi — keyinroq "yangi" deb
+      // qaytadan ovoz chiqarilmasin.
+      rememberAnnounced((data.items as any[]).map((n) => n.id));
     } catch (err) {
       console.error("Failed to fetch notifications", err);
     } finally {

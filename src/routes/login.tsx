@@ -36,19 +36,19 @@ function LoginPage() {
       const { accessToken } = await API.login(phone, password);
       setToken(accessToken);
       const user = await API.me();
-      
+
       const userRole = user.role.toLowerCase();
       if (userRole !== role) {
         throw new Error("Ruxsat berilmagan: Tanlangan rol mos kelmadi");
       }
-      
+
       const fullName = `${user.firstName} ${user.lastName}`.trim();
       saveSession({ id: user.id || user.sub, role: userRole as "director" | "employee", name: fullName, login: user.phoneNumber });
       toast.success(`Xush kelibsiz, ${fullName}`);
       // Root layout'dagi effekt faqat to'liq sahifa yuklanganda ishga tushadi — SPA
       // navigatsiyasida qayta ishga tushmaydi, shuning uchun bu yerda ham chaqiramiz
       // (aks holda birinchi login'da push-bildirishnomalar ro'yxatdan o'tmay qoladi).
-      registerPushNotifications().catch(() => {});
+      registerPushNotifications().catch(() => { });
 
       if (userRole === "director") navigate({ to: "/director" });
       else navigate({ to: "/employee" });
@@ -62,12 +62,12 @@ function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-[var(--gradient-soft)] px-4 py-12">
       <div className="w-full max-w-md">
         <div className="bg-card rounded-2xl border border-border p-8 shadow-[var(--shadow-lg)]">
-          <div className="w-14 h-14 rounded-xl bg-[var(--gradient-primary)] flex items-center justify-center text-primary-foreground mb-5 mx-auto shadow-[var(--shadow-md)]">
+          <div className="w-40 h-20 rounded-xl bg-[var(--gradient-primary)] flex items-center justify-center text-primary-foreground mb-5 mx-auto shadow-[var(--shadow-md)]">
             {/* <Briefcase className="w-7 h-7" /> */}
-            <img className="w-12 h-12" src={logo} alt="Logo" />
+            <img className="w-40 h-20" src={logo} alt="Logo" />
           </div>
           <h1 className="text-2xl font-bold text-center text-foreground">
-           Obkelogist CRM tizimiga xush kelibsiz
+            Obkelogist CRM tizimiga xush kelibsiz
           </h1>
           <p className="text-center text-sm text-muted-foreground mt-1 mb-6">
             Rolingizni tanlang va tizimga kiring
@@ -76,17 +76,15 @@ function LoginPage() {
           <div className="flex gap-2 p-1 bg-secondary rounded-xl mb-6">
             <button
               onClick={() => setRole("director")}
-              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
-                role === "director" ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${role === "director" ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               Direktor
             </button>
             <button
               onClick={() => setRole("employee")}
-              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
-                role === "employee" ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${role === "employee" ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               Hodim
             </button>
@@ -94,8 +92,8 @@ function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5 relative">
-              <label 
-                htmlFor="phone" 
+              <label
+                htmlFor="phone"
                 className="text-[13px] font-semibold text-foreground/80 pl-1 uppercase tracking-wider block"
               >
                 Telefon raqam

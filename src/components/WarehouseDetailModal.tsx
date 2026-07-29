@@ -791,14 +791,23 @@ export function WarehouseDetailModal({ warehouse, onClose }: Props) {
   const [canManage, setCanManage] = useState(true);
   const [isDirector, setIsDirector] = useState(false);
   useEffect(() => {
-    API.me()
-      .then((me: any) => {
-        const isDir = String(me?.role || "").toUpperCase() === "DIRECTOR";
-        setIsDirector(isDir);
-        setCanEditArchive(isDir || !!me?.canEditWarehouseArchive);
-        setCanManage(isDir || me?.canManageWarehouse !== false);
-      })
-      .catch(() => setCanEditArchive(false));
+    const refreshMe = () => {
+      API.me()
+        .then((me: any) => {
+          const isDir = String(me?.role || "").toUpperCase() === "DIRECTOR";
+          setIsDirector(isDir);
+          setCanEditArchive(isDir || !!me?.canEditWarehouseArchive);
+          setCanManage(isDir || me?.canManageWarehouse !== false);
+        })
+        .catch(() => {});
+    };
+    refreshMe();
+    // Direktor huquqni o'zgartirsa (userUpdated) yoki ulanish qayta tiklansa —
+    // huquqlar sahifa yangilanmasdan REAL-VAQTDA qayta o'qiladi.
+    const unsub = API.initSocket((ev: string) => {
+      if (ev === "userUpdated" || ev === "reconnected") refreshMe();
+    });
+    return unsub;
   }, []);
 
   // ── Chiqim yozuvini tahrirlash modali (faqat huquqi borlar) ──

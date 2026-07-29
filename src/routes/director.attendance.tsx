@@ -49,14 +49,15 @@ function formatHumanDuration(hours: number) {
   return `${h}s ${m}d`;
 }
 
+/** "Bugun" HAR DOIM Toshkent vaqtida — backend bilan bir xil.
+ *  Ilgari qurilma vaqt zonasi ishlatilardi va direktor panelidagi bugungi
+ *  statistika hamda "HOZIR ISHDA" belgisi noto'g'ri kunga tushib qolardi. */
 function todayStr() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" });
 }
 
 function currentYM() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  return todayStr().slice(0, 7);
 }
 
 function StatusBadge({ status, rec }: { status?: AttendanceStatus; rec: { date: string; checkInAt?: string | null; checkOutAt?: string | null } }) {
@@ -154,7 +155,23 @@ function DirectorAttendance() {
     }
   };
 
+  /** Hodimlar ro'yxatini o'zi yuklaydi.
+   *  MUHIM: `__root.tsx` da `API.employees()` faqat HODIM rolida chaqiriladi
+   *  (direktor uchun `else` shoxiga tushmaydi). Shu sababli direktor to'g'ridan-
+   *  to'g'ri shu sahifaga kirsa, `state.employees` bo'sh bo'lib "Hodimlar yo'q"
+   *  chiqardi — ro'yxat faqat avval "Hodimlar"/"Statistika" sahifasiga kirilgan
+   *  bo'lsa (localStorage'dan) ko'rinardi. */
+  const fetchEmployees = useCallback(async () => {
+    try {
+      const list = await API.employees();
+      update((s) => ({ ...s, employees: list }));
+    } catch {
+      toast.error("Hodimlar ro'yxatini yuklashda xatolik");
+    }
+  }, [update]);
+
   useEffect(() => {
+    fetchEmployees();
     fetchAttendance();
 
     const unsub = API.initSocket((ev) => {
@@ -162,9 +179,13 @@ function DirectorAttendance() {
       if (ev === "attendanceCheckedIn" || ev === "attendanceCheckedOut" || ev === "reconnected") {
         fetchAttendance();
       }
+      // Hodim qo'shilsa/o'chirilsa/faolsizlantirilsa ro'yxat yangilanadi
+      if (ev === "userUpdated" || ev === "reconnected") {
+        fetchEmployees();
+      }
     });
     return () => unsub();
-  }, [fetchAttendance]);
+  }, [fetchAttendance, fetchEmployees]);
 
   // Group records by employee
   const recordsByEmp = useMemo(() => {

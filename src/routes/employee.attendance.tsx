@@ -27,14 +27,33 @@ export const Route = createFileRoute("/employee/attendance")({
   component: EmployeeAttendance,
 });
 
+/**
+ * MUHIM: "bugun" HAR DOIM Toshkent vaqtida hisoblanadi.
+ *
+ * Ilgari bu yerda `new Date().getFullYear()` ishlatilardi — ya'ni QURILMANING
+ * vaqt zonasi. Backend esa Asia/Tashkent bilan ishlaydi. Telefoni/kompyuteri
+ * boshqa vaqt zonasiga sozlangan yoki soati chalkash hodimda sana mos kelmay,
+ * "Ishga keldim" tugmasi umuman chiqmay qolardi yoki "HOZIR ISHDA" belgisi
+ * ko'rinmasdi — davomat "bir ishlab, bir ishlamay" qolishining sabablaridan biri.
+ */
 function todayStr() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" });
 }
 
 function currentYM() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return todayStr().slice(0, 7);
+}
+
+/** 'YYYY-MM-DD' dan bir kun oldingi sana. */
+function prevDayStr(dateStr: string) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Yakunlanmagan (ochiq) ish kuni yozuvimi? */
+function isOpenRecord(r: { status?: AttendanceStatus; checkInAt?: string | null; checkOutAt?: string | null }) {
+  return r.status === "PRESENT" || (!r.status && !!r.checkInAt && !r.checkOutAt);
 }
 
 function fmtTime(iso?: string | null) {
@@ -155,9 +174,13 @@ function EmployeeAttendance() {
   );
 
   const today = todayStr();
-  const activeRec = myRecords.find(
-    (r) => r.date === today && (r.status === "PRESENT" || (!r.status && r.checkInAt && !r.checkOutAt))
-  );
+  // Yarim tundan oshib ishlagan hodim: bugungi yozuv hali yo'q, lekin KECHAGI
+  // yozuvi ochiq qolgan. Ilgari faqat bugungi kun tekshirilardi va bunday
+  // hodimga "Ishdan ketdim" tugmasi umuman chiqmasdi — u kechagi kunini
+  // yakunlay olmay, yozuv abadiy "YAKUNLANMAGAN" bo'lib qolardi.
+  const activeRec =
+    myRecords.find((r) => r.date === today && isOpenRecord(r)) ??
+    myRecords.find((r) => r.date === prevDayStr(today) && isOpenRecord(r));
   const finishedToday = myRecords.some(
     (r) => r.date === today && (r.status === "ATTENDED" || r.checkOutAt)
   );

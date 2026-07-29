@@ -67,12 +67,20 @@ export function WarehousePage() {
   // ── Ombor bilan ishlash huquqi (direktor yoki canManageWarehouse) ──
   const [canManage, setCanManage] = useState(true);
   useEffect(() => {
-    API.me()
-      .then((me: any) => {
-        const isDir = String(me?.role || "").toUpperCase() === "DIRECTOR";
-        setCanManage(isDir || me?.canManageWarehouse !== false);
-      })
-      .catch(() => {});
+    const refreshMe = () => {
+      API.me()
+        .then((me: any) => {
+          const isDir = String(me?.role || "").toUpperCase() === "DIRECTOR";
+          setCanManage(isDir || me?.canManageWarehouse !== false);
+        })
+        .catch(() => {});
+    };
+    refreshMe();
+    // Huquq o'zgarsa real-vaqtda yangilanadi (sahifa yangilash shart emas)
+    const unsub = API.initSocket((ev: string) => {
+      if (ev === "userUpdated" || ev === "reconnected") refreshMe();
+    });
+    return unsub;
   }, []);
   const NO_MANAGE_MSG = "Sizga ombor bo'limida o'zgartirish qilishga ruxsat berilmagan. Direktor bilan bog'laning.";
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
