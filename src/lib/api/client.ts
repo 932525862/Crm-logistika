@@ -496,8 +496,13 @@ export const API = {
         templateId: t.templateId,
         completionDescription: t.completionDescription,
         completionLink: t.completionLink,
+        completionFiles: Array.isArray(t.completionFiles) ? t.completionFiles : [],
+        createdByName: template.createdByName,
+        warehouseId: template.warehouseId,
         rejectionReason: t.rejectionReason,
         createdAt: t.createdAt,
+        completedAt: t.completedAt,
+        approvedAt: t.approvedAt,
         seenByEmployee: true,
         seenByDirector: true,
       };
@@ -516,6 +521,26 @@ export const API = {
     method: "POST",
     json: data
   }),
+  /**
+   * OMBOR kirimidan topshiriq biriktirish.
+   *
+   * Umumiy `/tasks/template` faqat DIREKTORda qoladi — hodim uni chaqirsa
+   * "Sizda bu amalni bajarish uchun ruxsat yo'q" xatosi chiqadi. Ombor
+   * jarayonidagi bu yo'l esa ombor huquqi bor hodimga ham ochiq.
+   * `warehouseId` majburiy — server uni bazadan tekshiradi.
+   */
+  createWarehouseTask: (data: {
+    title: string;
+    description: string;
+    assignedTo: string;
+    notifyAt: string;
+    startDate: string;
+    endDate: string;
+    warehouseId: string;
+  }) => api<any>("/tasks/warehouse-template", {
+    method: "POST",
+    json: data
+  }),
   updateTask: (id: string, data: { status: string; completionDescription?: string; completionLink?: string }) => {
     const body: any = { status: data.status.toLowerCase() };
     if (data.completionDescription) body.completionDescription = data.completionDescription;
@@ -524,6 +549,28 @@ export const API = {
       method: "PATCH",
       json: body
     });
+  },
+  /**
+   * Topshiriqni tugatish: qisqacha hisobot + havola + IXTIYORIY FAYLLAR.
+   * Bitta `multipart/form-data` so'rovda ketadi — fayl yuklanib, status esa
+   * o'zgarmay qolishi kabi yarim holat bo'lmaydi (server bitta tranzaksiyada
+   * bajaradi, xato bo'lsa yuklangan fayllarni o'zi tozalaydi).
+   *
+   * MUHIM: `Content-Type` ATAYLAB o'rnatilmaydi — FormData uchun brauzer
+   * uni `boundary` bilan birga o'zi qo'yishi shart.
+   */
+  completeTask: (
+    id: string,
+    data: { completionDescription?: string; completionLink?: string; files?: File[] },
+  ) => {
+    const form = new FormData();
+    const desc = data.completionDescription?.trim();
+    const link = data.completionLink?.trim();
+    if (desc) form.append("completionDescription", desc);
+    if (link) form.append("completionLink", link);
+    (data.files || []).forEach((file) => form.append("files", file, file.name));
+
+    return api(`/tasks/${id}/complete`, { method: "POST", body: form });
   },
   verifyTask: (id: string) => api(`/tasks/${id}/verify`, { method: "PATCH" }),
   rejectTask: (id: string, reason?: string) => api(`/tasks/${id}/reject`, { method: "PATCH", json: { reason } }),

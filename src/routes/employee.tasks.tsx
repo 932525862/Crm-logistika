@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo, useEffect } from "react";
 import { useSession } from "@/lib/store";
-import { Clock, CheckCheck, ListChecks, X, Calendar, AlertCircle, Play, Send, ExternalLink, FileText } from "lucide-react";
+import { Clock, CheckCheck, ListChecks, X, Calendar, AlertCircle, Play, Send, ExternalLink, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { playNotificationSound, showBrowserNotification } from "@/lib/notify";
 import { API } from "@/lib/api/client";
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { TaskAttachments, TaskFilePicker } from "@/components/TaskAttachments";
 import type { Task, TaskStatus } from "@/lib/types";
 
 export const Route = createFileRoute("/employee/tasks")({
@@ -55,6 +56,8 @@ function EmployeeTasks() {
   const [finishing, setFinishing] = useState<Task | null>(null);
   const [cDesc, setCDesc] = useState("");
   const [cLink, setCLink] = useState("");
+  const [cFiles, setCFiles] = useState<File[]>([]);
+  const [submitting, setSubmitting] = useState(false);
 
   const fetchTasks = async () => {
     try {
@@ -123,22 +126,39 @@ function EmployeeTasks() {
     }
   };
 
+  const closeFinishDialog = () => {
+    if (submitting) return; // yuklanish ketayotganda yopib yubormaymiz
+    setFinishing(null);
+    setCDesc("");
+    setCLink("");
+    setCFiles([]);
+  };
+
   const finish = async () => {
-    if (!finishing) return;
+    if (!finishing || submitting) return;
+
+    setSubmitting(true);
     try {
-      await API.updateTask(finishing.id, { 
-        status: "pending",
-        completionDescription: cDesc.trim(),
-        completionLink: cLink.trim()
+      await API.completeTask(finishing.id, {
+        completionDescription: cDesc,
+        completionLink: cLink,
+        files: cFiles,
       });
-      toast.success("Direktorga tasdiqlash uchun yuborildi");
-      fetchTasks();
+      toast.success(
+        cFiles.length > 0
+          ? `Direktorga yuborildi (${cFiles.length} ta fayl biriktirildi)`
+          : "Direktorga tasdiqlash uchun yuborildi",
+      );
       setFinishing(null);
       setView(null);
       setCDesc("");
       setCLink("");
+      setCFiles([]);
+      fetchTasks();
     } catch (err: any) {
       toast.error("Xatolik: " + err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -298,15 +318,18 @@ function EmployeeTasks() {
                 </button>
               </div>
 
-              <FinishDialog 
+              <FinishDialog
                 task={finishing}
                 open={!!finishing}
-                onOpenChange={(o: boolean) => !o && setFinishing(null)}
+                onOpenChange={(o: boolean) => !o && closeFinishDialog()}
                 onConfirm={finish}
                 cDesc={cDesc}
                 setCDesc={setCDesc}
                 cLink={cLink}
                 setCLink={setCLink}
+                cFiles={cFiles}
+                setCFiles={setCFiles}
+                submitting={submitting}
               />
             </div>
           )}
@@ -385,7 +408,7 @@ function TaskHistory({ templateId, currentInstanceId }: { templateId: string, cu
              </span>
            </div>
 
-           {(selected.completionDescription || selected.rejectionReason) ? (
+           {(selected.completionDescription || selected.rejectionReason || selected.completionFiles?.length) ? (
              <div className="space-y-4">
                 {selected.completionDescription && (
                   <div className="p-5 rounded-3xl bg-secondary/10 border border-border/50">
@@ -400,6 +423,7 @@ function TaskHistory({ templateId, currentInstanceId }: { templateId: string, cu
                     )}
                   </div>
                 )}
+                <TaskAttachments files={selected.completionFiles} />
                 {selected.rejectionReason && (
                    <div className="p-5 rounded-3xl bg-destructive/5 border border-destructive/20">
                       <p className="text-[10px] font-black text-destructive uppercase mb-2.5 flex items-center gap-2">
@@ -426,10 +450,27 @@ function FinishDialog({
   cDesc,
   setCDesc,
   cLink,
-  setCLink
-}: any) {
+  setCLink,
+  cFiles,
+  setCFiles,
+  submitting,
+}: {
+  task: Task | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+  cDesc: string;
+  setCDesc: (value: string) => void;
+  cLink: string;
+  setCLink: (value: string) => void;
+  cFiles: File[];
+  setCFiles: (files: File[]) => void;
+  submitting: boolean;
+}) {
+  const previousFiles = task?.completionFiles ?? [];
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(o) => !submitting && onOpenChange(o)}>
       <DialogContent className="rounded-[32px] max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-2xl font-black">Topshiriqni tugatish</DialogTitle>
@@ -437,36 +478,57 @@ function FinishDialog({
         <div className="space-y-4 pt-4">
           <div className="space-y-1.5">
             <label className="text-sm font-bold px-1">Qisqacha hisobot (ixtiyoriy)</label>
-            <Textarea 
+            <Textarea
               value={cDesc}
               onChange={e => setCDesc(e.target.value)}
               placeholder="Nimalar qilingani haqida..."
               className="rounded-xl resize-none"
               rows={3}
+              disabled={submitting}
             />
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-bold px-1">Havola (ixtiyoriy)</label>
-            <Input 
+            <Input
               value={cLink}
               onChange={e => setCLink(e.target.value)}
               placeholder="https://..."
               className="rounded-xl"
+              disabled={submitting}
             />
           </div>
+
+          <div className="space-y-1.5">
+            <label className="text-sm font-bold px-1">Fayllar (ixtiyoriy)</label>
+            <TaskFilePicker files={cFiles} onChange={setCFiles} disabled={submitting} />
+          </div>
+
+          {previousFiles.length > 0 && (
+            <div className="space-y-2">
+              <TaskAttachments files={previousFiles} title="Avval biriktirilgan fayllar" />
+              {cFiles.length > 0 && (
+                <p className="text-[11px] font-medium text-amber-600 px-1">
+                  Yangi fayl yuklaganingiz uchun avvalgilari almashtiriladi.
+                </p>
+              )}
+            </div>
+          )}
         </div>
         <DialogFooter className="pt-6">
-          <button 
+          <button
             onClick={() => onOpenChange(false)}
-            className="px-6 py-2.5 rounded-xl border border-border font-bold text-muted-foreground hover:bg-secondary transition-all"
+            disabled={submitting}
+            className="px-6 py-2.5 rounded-xl border border-border font-bold text-muted-foreground hover:bg-secondary transition-all disabled:opacity-50"
           >
             Bekor qilish
           </button>
-          <button 
+          <button
             onClick={onConfirm}
-            className="px-8 py-2.5 rounded-xl bg-primary text-primary-foreground font-black shadow-lg hover:shadow-glow transition-all active:scale-95"
+            disabled={submitting}
+            className="px-8 py-2.5 rounded-xl bg-primary text-primary-foreground font-black shadow-lg hover:shadow-glow transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
           >
-            Tugatish
+            {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+            {submitting ? "Yuborilmoqda..." : "Tugatish"}
           </button>
         </DialogFooter>
       </DialogContent>

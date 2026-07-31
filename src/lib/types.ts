@@ -121,6 +121,18 @@ export interface AttendanceRecord {
 
 export type TaskStatus = "todo" | "in_progress" | "pending" | "done" | "approved" | "rejected" | "incomplete";
 
+/** Topshiriq hisobotiga hodim biriktirgan fayl (backend qaytaradi) */
+export interface TaskFile {
+  id: string;
+  name: string;
+  storedName: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: string;
+  /** Imzolangan, muddatli havola — `/api/task-files/...` ko'rinishida */
+  url?: string;
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -133,6 +145,12 @@ export interface Task {
   templateId: string;
   completionDescription?: string;
   completionLink?: string;
+  completionFiles?: TaskFile[];
+  /** Topshiriqni kim biriktirgani. Ombordan hodim biriktirgan bo'lsa
+   *  direktor kimligini shu yerdan ko'radi. */
+  createdByName?: string;
+  /** Ombor kirimidan biriktirilgan bo'lsa — qaysi ombor (aks holda bo'sh) */
+  warehouseId?: string;
   rejectionReason?: string;
   createdAt: string;
   startedAt?: string;

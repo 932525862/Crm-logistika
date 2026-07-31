@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo, useEffect } from "react";
 import { useAppState } from "@/lib/store";
-import { Plus, ListChecks, Check, Clock, CheckCheck, X, RotateCcw, ExternalLink, CalendarCheck } from "lucide-react";
+import { Plus, ListChecks, Check, Clock, CheckCheck, X, RotateCcw, ExternalLink, CalendarCheck, Warehouse as WarehouseIcon } from "lucide-react";
 import { toast } from "sonner";
 import { playNotificationSound, showBrowserNotification } from "@/lib/notify";
 import { API } from "@/lib/api/client";
@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TaskAttachments } from "@/components/TaskAttachments";
 import type { Task, TaskStatus } from "@/lib/types";
 
 export const Route = createFileRoute("/director/tasks")({
@@ -240,6 +241,12 @@ function DirectorTasks() {
                   <p className="text-xs text-muted-foreground mt-1">
                     Hodim: <span className="text-foreground font-medium">{empName(t.assignedTo)}</span>
                   </p>
+                  {t.warehouseId && (
+                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-600 mt-1.5 inline-flex items-center gap-1">
+                      <WarehouseIcon className="w-3 h-3" />
+                      Ombordan{t.createdByName ? ` · ${t.createdByName}` : ""}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -353,6 +360,13 @@ function DirectorTasks() {
                   {statusBadge(view.status)}
                 </div>
                 <DialogTitle className="text-3xl font-black">{view.title}</DialogTitle>
+                {view.createdByName && (
+                  <p className="text-xs font-bold text-muted-foreground mt-1.5 flex items-center gap-1.5">
+                    {view.warehouseId ? <WarehouseIcon className="w-3.5 h-3.5 text-amber-600" /> : null}
+                    Biriktirdi: <span className="text-foreground">{view.createdByName}</span>
+                    {view.warehouseId ? <span className="text-amber-600">· ombor kirimidan</span> : null}
+                  </p>
+                )}
               </DialogHeader>
 
               <div className="space-y-5">
@@ -505,7 +519,7 @@ function TaskHistory({ templateId, currentInstanceId }: { templateId: string, cu
              </span>
           </div>
 
-          {(selected.completionDescription || selected.rejectionReason) ? (
+          {(selected.completionDescription || selected.rejectionReason || selected.completionFiles?.length) ? (
             <div className="space-y-3">
               {selected.completionDescription && (
                 <div className="p-4 rounded-2xl bg-card border border-border/50 shadow-sm">
@@ -523,6 +537,7 @@ function TaskHistory({ templateId, currentInstanceId }: { templateId: string, cu
                   </div>
                 </div>
               )}
+              <TaskAttachments files={selected.completionFiles} />
               {selected.rejectionReason && (
                 <div className="p-4 rounded-2xl bg-destructive/5 border border-destructive/20">
                   <p className="text-[10px] font-black text-destructive uppercase mb-2">Rad etish sababi</p>

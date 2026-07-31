@@ -66,11 +66,17 @@ const TYPE_ORDER = (Object.entries(WAREHOUSE_TYPE_META) as [WarehouseType, (type
 export function WarehousePage() {
   // ── Ombor bilan ishlash huquqi (direktor yoki canManageWarehouse) ──
   const [canManage, setCanManage] = useState(true);
+  // Omborni BUTUNLAY o'chirish — faqat direktorda. U bilan birga ombordagi
+  // barcha kirim/chiqim/fura qabul/o'tkazma yozuvlari ham o'chib ketadi
+  // (bazada onDelete: CASCADE). Backend ham @Roles(DIRECTOR) bilan qat'iy
+  // ta'minlaydi — bu yerdagisi shunchaki ortiqcha tugma ko'rsatmaslik uchun.
+  const [isDirector, setIsDirector] = useState(false);
   useEffect(() => {
     const refreshMe = () => {
       API.me()
         .then((me: any) => {
           const isDir = String(me?.role || "").toUpperCase() === "DIRECTOR";
+          setIsDirector(isDir);
           setCanManage(isDir || me?.canManageWarehouse !== false);
         })
         .catch(() => {});
@@ -419,13 +425,15 @@ export function WarehousePage() {
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
-                        <button
-                          onClick={(e) => { e.stopPropagation(); if (!canManage) return void toast.error(NO_MANAGE_MSG); setDeleteId(w.id); }}
-                          className="p-2 rounded-xl border border-destructive/20 text-destructive hover:bg-destructive hover:text-white transition-colors"
-                          title="O'chirish"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {isDirector && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setDeleteId(w.id); }}
+                            className="p-2 rounded-xl border border-destructive/20 text-destructive hover:bg-destructive hover:text-white transition-colors"
+                            title="O'chirish"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
 

@@ -11,6 +11,7 @@ import { getStoredClientIds } from "@/lib/client-ids";
 import { API } from "@/lib/api/client";
 import {
   addKirimRecord,
+  linkKirimTask,
   type KirimProduct,
   type KirimMeasurement,
   type KirimPlace,
@@ -365,6 +366,11 @@ export function WarehouseKirimWizard({ warehouseId, onClose, onSaved }: Props) {
   // bo'lib QAYTA urinishda hodimlarga topshiriq DUBLIKAT yuborilmasligi uchun.
   const tasksSentRef = useRef<{ taskApiId?: string } | null>(null);
 
+  // Kirim allaqachon saqlanganini eslab qoladi. Endi tartib teskari (avval
+  // kirim, keyin topshiriq) — topshiriq bosqichida xato bo'lib QAYTA urinilsa
+  // DUBLIKAT kirim yaratilmasligi uchun shu id tekshiriladi.
+  const kirimSavedRef = useRef<string | undefined>(undefined);
+
   // ── Save all ───────────────────────────────────────────
   const handleSave = async () => {
     // Joriy (tugallanmagan) tovar formasi: BIRON ma'lumot kiritilgan bo'lsa —
@@ -401,43 +407,95 @@ export function WarehouseKirimWizard({ warehouseId, onClose, onSaved }: Props) {
 
     setSaving(true);
     try {
-      // Create API task(s) if employee + task description provided.
-      // Qayta urinishda (retry) qayta YUBORILMAYDI — tasksSentRef tekshiriladi.
-      let taskApiId: string | undefined = tasksSentRef.current?.taskApiId;
+      const empName = selectedEmployeeId === "ALL"
+        ? "Barcha hodimlar"
+        : selectedEmployeeId
+          ? (employees.find(e => e.id === selectedEmployeeId)?.name ?? assignedEmployee)
+          : assignedEmployee;
+
+      // ── 1) AVVAL KIRIM ──────────────────────────────────────────────
+      // Tartib ATAYLAB shunday: kirim saqlanmasa topshiriq umuman
+      // yuborilmaydi. Aks holda hodimda bajariladigan ishi yo'q "egasiz"
+      // topshiriq qolib ketardi.
+      // Xato bo'lib qayta urinilsa DUBLIKAT kirim yaratilmaydi (kirimSavedRef).
+      let kirimId = kirimSavedRef.current;
+      if (!kirimId) {
+        const savedKirim = await addKirimRecord({
+          warehouseId,
+          date,
+          clientCode: clientCode.toUpperCase().trim(),
+          clientName,
+          // Backend telefon maydonini ham majburiy talab qiladi — telefoni yo'q
+          // mijozlar uchun "—" yuboriladi (aks holda kirim saqlab bo'lmas edi).
+          clientPhone: clientPhone.trim() || "—",
+          taskDescription,
+          assignedEmployeeName: empName,
+          assignedEmployeeId: (selectedEmployeeId && selectedEmployeeId !== "ALL") ? selectedEmployeeId : undefined,
+          taskDeadline: deadline || undefined,
+          taskNotifyAt: notifyAt || undefined,
+          taskNote,
+          attachments,
+          taskStatus: "pending",
+          products: allProducts,
+        });
+        kirimId = savedKirim?.id;
+        kirimSavedRef.current = kirimId;
+        toast.success("Kirim muvaffaqiyatli saqlandi");
+      }
+
+      // ── 2) KEYIN TOPSHIRIQ ──────────────────────────────────────────
+      // MUHIM: bu yerda `createTask` EMAS, `createWarehouseTask` ishlatiladi.
+      // Umumiy `/tasks/template` faqat direktorda — hodim uni chaqirsa
+      // "Sizda bu amalni bajarish uchun ruxsat yo'q" xatosi chiqardi.
+      // Qayta urinishda topshiriq dublikat yuborilmaydi (tasksSentRef).
       if (selectedEmployeeId && taskDescription.trim() && !tasksSentRef.current) {
         try {
           if (selectedEmployeeId === "ALL") {
-            // Send task to every active employee
             const results = await Promise.allSettled(
               employees.map(emp =>
-                API.createTask({
+                API.createWarehouseTask({
                   title: taskDescription.slice(0, 100),
                   description: taskDescription,
                   assignedTo: emp.id,
                   notifyAt,
                   startDate: date,
                   endDate: deadline,
+                  warehouseId,
                 })
               )
             );
             const failed = results.filter(r => r.status === "rejected").length;
             if (failed > 0) {
-              toast.warning(`${employees.length - failed} ta hodimga yuborildi, ${failed} ta xatolik`);
+              const firstError = results.find(r => r.status === "rejected") as PromiseRejectedResult | undefined;
+              toast.warning(
+                `${employees.length - failed} ta hodimga yuborildi, ${failed} ta xatolik` +
+                (firstError?.reason?.message ? `: ${firstError.reason.message}` : ""),
+              );
             } else {
               toast.success(`Topshiriq barcha ${employees.length} ta hodimga yuborildi`);
             }
-            tasksSentRef.current = {};
+            // Hech bo'lmasa bittasi o'tgan bo'lsagina "yuborildi" deb belgilaymiz —
+            // hammasi yiqilsa, qayta urinish imkoni qolsin.
+            if (failed < employees.length) tasksSentRef.current = {};
           } else {
-            const result = await API.createTask({
+            const result = await API.createWarehouseTask({
               title: taskDescription.slice(0, 100),
               description: taskDescription,
               assignedTo: selectedEmployeeId,
               notifyAt,
               startDate: date,
               endDate: deadline,
-            }) as any;
-            taskApiId = result?.id || result?.templateId;
+              warehouseId,
+            });
+            const taskApiId: string | undefined = result?.id || result?.templateId;
             tasksSentRef.current = { taskApiId };
+
+            // Kirim yozuvini topshiriqqa bog'laymiz ("Topshiriq tizimida" belgisi).
+            // Bu bog'lash yiqilsa ham topshiriqning o'zi yaratilgan — faqat belgi
+            // ko'rinmaydi, shuning uchun xato yutiladi.
+            if (kirimId && taskApiId) {
+              await linkKirimTask(kirimId, taskApiId).catch(() => undefined);
+            }
             toast.success("Topshiriq hodimga yuborildi");
           }
         } catch (err: any) {
@@ -445,32 +503,6 @@ export function WarehouseKirimWizard({ warehouseId, onClose, onSaved }: Props) {
         }
       }
 
-      const empName = selectedEmployeeId === "ALL"
-        ? "Barcha hodimlar"
-        : selectedEmployeeId
-          ? (employees.find(e => e.id === selectedEmployeeId)?.name ?? assignedEmployee)
-          : assignedEmployee;
-
-      await addKirimRecord({
-        warehouseId,
-        date,
-        clientCode: clientCode.toUpperCase().trim(),
-        clientName,
-        // Backend telefon maydonini ham majburiy talab qiladi — telefoni yo'q
-        // mijozlar uchun "—" yuboriladi (aks holda kirim saqlab bo'lmas edi).
-        clientPhone: clientPhone.trim() || "—",
-        taskDescription,
-        assignedEmployeeName: empName,
-        assignedEmployeeId: (selectedEmployeeId && selectedEmployeeId !== "ALL") ? selectedEmployeeId : undefined,
-        taskDeadline: deadline || undefined,
-        taskNotifyAt: notifyAt || undefined,
-        taskNote,
-        attachments,
-        taskStatus: "pending",
-        taskApiId,
-        products: allProducts,
-      });
-      toast.success("Kirim muvaffaqiyatli saqlandi");
       onSaved();
     } catch (err: any) {
       toast.error(err.message || "Xatolik yuz berdi");

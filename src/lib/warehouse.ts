@@ -129,6 +129,15 @@ export async function updateKirimStatus(id: string, status: KirimRecord["taskSta
   });
 }
 
+/** Kirim yozuvini u uchun yaratilgan topshiriqqa bog'laydi.
+ *  Wizard avval kirimni saqlagani uchun topshiriq id'si keyin ma'lum bo'ladi. */
+export async function linkKirimTask(recordId: string, taskApiId: string): Promise<void> {
+  await api(`/warehouses/kirim/${recordId}/task-link`, {
+    method: "PATCH",
+    json: { taskApiId }
+  });
+}
+
 export async function updateDispatchedPlaces(
   kirimId: string,
   productId: string,
