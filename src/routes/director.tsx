@@ -36,7 +36,7 @@ function DirectorLayout() {
     { to: "/director/clients", label: "Mijozlar", icon: UserPlus },
     { to: "/director/forms", label: "Formalar", icon: FileText },
     { to: "/director/attendance", label: "Davomat", icon: ClipboardCheck },
-    { to: "/director/tours", label: "Turlar", icon: Globe },
+    // { to: "/director/tours", label: "Turlar", icon: Globe },
     { to: "/director/warehouse", label: "Ombor", icon: Package },
     { to: "/director/tasks", label: "Topshiriqlar", icon: ListChecks, badge: taskBadge },
     { to: "/director/stats", label: "Statistika", icon: BarChart3 },
