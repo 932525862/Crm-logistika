@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
-import { CheckCircle2, Briefcase, RefreshCw } from "lucide-react";
+import { Check, CheckCircle2, Briefcase, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { API } from "@/lib/api/client";
 import { formatUzbekPhone } from "@/lib/utils";
@@ -76,14 +76,44 @@ function PublicForm() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-secondary/30 px-4">
-        <div className="max-w-md text-center bg-card rounded-2xl border border-border p-8 shadow-lg">
-          <div className="w-16 h-16 rounded-full bg-success/15 flex items-center justify-center text-success mx-auto mb-4">
-            <CheckCircle2 className="w-8 h-8" />
+      <div className="min-h-screen relative py-10 px-4 flex items-center justify-center overflow-hidden">
+        <div
+          className="absolute inset-0 bg-cover bg-center filter blur-2xl opacity-70"
+          style={{ backgroundImage: `url(${bgimg})` }}
+        />
+        <div className="absolute inset-0 bg-black/40" />
+
+        <div className="relative max-w-md w-full mx-auto">
+          <div className="text-center mb-6">
+            <div className="inline-flex w-40 h-20 rounded-xl items-center justify-center text-primary-foreground drop-shadow-md">
+              <img src={logo} alt="Logo" className="w-40 h-20 object-contain" />
+            </div>
           </div>
-          <h1 className="text-2xl text-[#04df3b] font-bold ">OBKELOGIST</h1>
-          <h1 className="text-2xl font-bold text-foreground">Rahmat!</h1>
-          <p className="text-muted-foreground mt-2">Ma'lumotlaringiz qabul qilindi. Tez orada siz bilan bog'lanamiz.</p>
+
+          <div className="bg-card/95 backdrop-blur-md rounded-3xl border border-border/80 p-8 md:p-10 shadow-2xl text-center relative overflow-hidden">
+            {/* Ambient decorative color spots */}
+            <div className="absolute -top-10 -right-10 w-32 h-32 bg-[#f97901]/10 rounded-full blur-2xl pointer-events-none" />
+            <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-[#f97901]/10 rounded-full blur-2xl pointer-events-none" />
+
+            {/* Checkmark icon wrapper */}
+            <div className="relative mx-auto mb-6 w-20 h-20 flex items-center justify-center">
+              <div className="absolute inset-0 rounded-full bg-[#f97901]/20 animate-ping opacity-25" />
+              <div className="w-20 h-20 rounded-full bg-[#f97901]/10 border border-[#f97901]/30 flex items-center justify-center shadow-inner">
+                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#f97901] to-[#e06c00] flex items-center justify-center text-white shadow-lg shadow-[#f97901]/40">
+                  <Check className="w-8 h-8 stroke-[3]" />
+                </div>
+              </div>
+            </div>
+
+            {/* Logo brand text with color #f97901 */}
+            <h2 className="text-2xl font-black text-[#f97901] tracking-wider uppercase mb-1">
+              OBKELOGIST
+            </h2>
+            <h1 className="text-3xl font-bold text-foreground mb-3">Rahmat!</h1>
+            <p className="text-muted-foreground text-base leading-relaxed">
+              Ma'lumotlaringiz qabul qilindi. Tez orada siz bilan bog'lanamiz.
+            </p>
+          </div>
         </div>
       </div>
     );
